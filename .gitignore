@@ -1,9 +1,12 @@
 .env
+.env.*
+!.env.example
 .venv/
 __pycache__/
 *.pyc
 .pytest_cache/
-data/*.json
+# Runtime data (balances, trade history, costs) never goes to git.
+data/*
 !data/.gitkeep
-data/STOP
+backups/
 *.log

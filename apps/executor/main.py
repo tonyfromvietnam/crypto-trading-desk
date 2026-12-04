@@ -93,7 +93,11 @@ def run_once(data_dir: Path = DATA_DIR, exchange=None, now: datetime | None = No
 
     batch = read_json(data_dir / "decisions.json", None)
     bid = batch_id_of(batch) if batch else None
-    skipped = bid is None or bid in state["processed_batches"]
+    # No prices yet (e.g. right after start-up, before ingest's first run):
+    # leave the batch for the next run instead of rejecting every decision.
+    skipped = bid is None or bid in state["processed_batches"] or not prices
+    if bid and not prices:
+        print("no prices yet — decision batch kept for the next run")
     if not skipped:
         decisions = batch.get("decisions", []) if isinstance(batch, dict) else batch
         for raw in decisions:

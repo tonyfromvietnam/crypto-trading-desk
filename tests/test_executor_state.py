@@ -125,3 +125,12 @@ def test_every_agent_starts_with_its_budget(tmp_path):
     agents = load_state(tmp_path)["agents"]
     assert set(agents) == {"claude", "chatgpt", "grok", "baseline"}
     assert all(a["cash"] == 25.0 for a in agents.values())
+
+
+def test_batch_waits_until_prices_exist(tmp_path):
+    write_batch(tmp_path, "b1", [buy(pct=20)])
+    first = run_once(tmp_path, now=T0)  # no prices.json yet
+    assert first["skipped_batch"] and first["rejected"] == []
+    write_prices(tmp_path, {"BTC/USDT": 100_000.0})
+    second = run_once(tmp_path, now=T0_LATER)
+    assert len(second["executed"]) == 1

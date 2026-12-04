@@ -67,6 +67,9 @@ streamlit run apps/dashboard/app.py
 pytest -q
 ```
 
+**24/7 on a server:** step-by-step VPS guide (Vietnamese) — [docs/deploy-vps.md](docs/deploy-vps.md).
+Vercel / serverless hosting does not work: the desk needs always-on workers, a Streamlit server and a persistent `data/` folder.
+
 With no API keys, the LLM agents hold, the DCA baseline still trades (paper), and ingest falls back to sample prices — so the dashboard always works.
 
 ## Modes / Chế độ

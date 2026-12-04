@@ -8,17 +8,27 @@
 #   brain     every 15 min  -> LLMs only when a price moved (cheap), baseline always
 #   executor  every 5 min   -> stop-loss, then the latest decision batch, once
 #   dashboard               -> http://localhost:8501
+#
+# Postgres is not used yet (the apps keep data in ./data). It only starts with:
+#   docker compose --profile db up -d
 x-app: &app
   build: .
+  image: crypto-trading-desk:latest
   env_file: .env
   environment:
     DATA_DIR: /app/data
   volumes:
     - ./data:/app/data
   restart: unless-stopped
+  logging:  # keep logs from filling a small VPS disk
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
 
 services:
   postgres:
+    profiles: ["db"]
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: desk
