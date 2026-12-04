@@ -36,7 +36,7 @@ dashboard (Streamlit :8501) ──► NET P&L after exchange fees AND API costs,
 | Exchange fees | 0.1% per trade, counted in every P&L. Max 3 trades/day/agent. |
 | Honest scoring | The dashboard subtracts API costs from P&L, and compares every agent with a **DCA baseline** (no LLM) and **buy & hold** BTC. An AI agent is only worth it if it beats both after all costs. |
 
-See [docs/architecture.md](docs/architecture.md) and [docs/risk-rules.md](docs/risk-rules.md).
+See [docs/architecture.md](docs/architecture.md) and [docs/risk-rules.md](docs/risk-rules.md). Next-step ideas (draft, not built): [docs/proposals/next-steps-draft.md](docs/proposals/next-steps-draft.md).
 
 ## Hard risk rules / Luật rủi ro (in code, not just prompts)
 
