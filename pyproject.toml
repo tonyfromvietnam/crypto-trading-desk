@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "crypto-trading-desk"
+version = "0.1.0"
+description = "24/7 multi-agent crypto trading desk — paper trading first, hard risk rules in code"
+requires-python = ">=3.12"
+dependencies = ["requests>=2.32"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
