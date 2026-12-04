@@ -1,6 +1,7 @@
 # Bản nháp: các bước tiếp theo (chưa code — để quyết định)
 
-> Trạng thái: **DRAFT**, tháng 12/2026. Chưa có gì trong file này được làm.
+> Trạng thái (cập nhật): **A (phương án A2) và C đã làm.** B, D chờ quyết định.
+> Danh sách tài khoản X đề xuất: [x-accounts.md](x-accounts.md).
 > Mỗi phần có: ý tưởng · cách làm · chi phí ước tính · rủi ro · việc cần bạn quyết.
 > Số liệu giá lấy từ nguồn công khai, **cần kiểm tra lại** trước khi bật.
 
@@ -56,6 +57,11 @@ Tin trên X thường là nhiễu hoặc mồi pump & dump.
 ---
 
 ## B. Agent Muse (Meta)
+
+**Cập nhật:** tài liệu Meta Model API có **search grounding** (công cụ
+`web_search`, ~$2.50 / 1.000 lần tìm theo nguồn thứ ba), nhưng **không thấy**
+nhắc tới dữ liệu Facebook/Instagram. Tức là qua API, Muse có tìm web (giống
+Claude + Exa), chưa thấy lợi thế Facebook.
 
 **Đã kiểm tra:** Meta có **Meta Model API**, tương thích chuẩn OpenAI
 (model `muse-spark-1.1`, base URL `api.meta.ai/v1`, key tạo ở dev.meta.ai).

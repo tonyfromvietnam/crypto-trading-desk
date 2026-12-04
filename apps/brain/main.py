@@ -7,6 +7,13 @@ Each run (every BRAIN_INTERVAL_SECS, default 15 min):
        - only if some price moved >= SIGNAL_MOVE_PCT (default 3%) since the
          last LLM decision, or MAX_SILENCE_HOURS (default 24) have passed.
      The same trigger applies to every LLM agent, so the comparison is fair.
+  2b. X watcher (optional, needs XAI_API_KEY + GROK_X_HANDLES): every
+     GROK_WATCH_MINUTES (default 60) Grok checks the watched accounts for
+     new market-moving posts. An alert with severity >= GROK_ALERT_THRESHOLD
+     (default 0.7) is a trigger too — for EVERY LLM agent ("A2"), but only
+     Grok is shown the posts. So we can tell whether profit comes from the
+     information itself or just from being asked at the right moment.
+     An alert that arrives inside MIN_CALL_GAP_MINUTES waits for the next run.
   3. The baseline (DCA) agent runs every time — it costs nothing.
   4. Record LLM costs, write data/decisions.json with a new batch_id.
      The executor runs each batch exactly once.
@@ -54,6 +61,9 @@ def should_call_llm(now: datetime, prices: dict[str, float], last: dict) -> tupl
     elapsed = now - datetime.fromisoformat(last_ts)
     if elapsed < timedelta(minutes=cfg.min_call_gap_minutes):
         return False, f"last call {elapsed.total_seconds() / 60:.0f} min ago (< {cfg.min_call_gap_minutes:g})"
+    alert = last.get("pending_alert")
+    if alert:
+        return True, f"X alert (severity {alert.get('severity', 0):.2f}): {alert.get('summary', '')[:120]}"
     last_prices = last.get("last_llm_prices", {})
     for symbol, price in prices.items():
         ref = last_prices.get(symbol)
@@ -64,6 +74,27 @@ def should_call_llm(now: datetime, prices: dict[str, float], last: dict) -> tupl
     return False, f"no move >= {cfg.signal_move_pct:g}% since last call"
 
 
+def run_x_watch(grok, symbols: list[str], brain_state: dict, now: datetime, usage: list) -> None:
+    """Every GROK_WATCH_MINUTES, ask Grok whether watched accounts posted market-moving news."""
+    if grok is None or not hasattr(grok, "watch") or not grok.watch_enabled():
+        return
+    every = timedelta(minutes=float(os.environ.get("GROK_WATCH_MINUTES", "60")))
+    last = brain_state.get("last_watch_at")
+    if last and now - datetime.fromisoformat(last) < every:
+        return
+    since = datetime.fromisoformat(last) if last else now - every
+    w = grok.watch(symbols, since, now)
+    usage += w.usage
+    brain_state["last_watch_at"] = now.isoformat()
+    threshold = float(os.environ.get("GROK_ALERT_THRESHOLD", "0.7"))
+    print(f"X watch: alert={w.alert} severity={w.severity:.2f} {w.summary or w.error}")
+    if w.alert and w.severity >= threshold:
+        prev = brain_state.get("pending_alert")
+        if not prev or w.severity >= prev.get("severity", 0):
+            brain_state["pending_alert"] = {"at": now.isoformat(), "severity": w.severity,
+                                            "summary": w.summary, "posts": w.posts}
+
+
 def run_once(data_dir: Path = DATA_DIR, agents: dict | None = None,
              now: datetime | None = None, force: bool = False) -> dict:
     now = now or datetime.now(timezone.utc)
@@ -72,6 +103,8 @@ def run_once(data_dir: Path = DATA_DIR, agents: dict | None = None,
     raw_prices = load_prices(data_dir)
     prices = {s: float(i["price"]) for s, i in raw_prices.items()}
     brain_state = read_json(data_dir / "brain_state.json", {})
+    usage = []
+    run_x_watch(agents.get("grok"), list(prices), brain_state, now, usage)
     call_llm, why = should_call_llm(now, prices, brain_state)
     call_llm = call_llm or force
     print(f"LLM call: {'yes' if call_llm else 'no'} ({'forced' if force else why})")
@@ -88,28 +121,35 @@ def run_once(data_dir: Path = DATA_DIR, agents: dict | None = None,
     ]
 
     state = load_state(data_dir)
-    records, usage = [], []
+    records = []
+    alert = brain_state.get("pending_alert") if call_llm else None
     for name, agent in agents.items():
         if name in LLM_AGENTS and not call_llm:
             continue
         a = agent_from_dict(name, state["agents"].get(name, {}), cfg.agent_capital_usdt)
         portfolio = Portfolio(cash=a.cash, capital=a.capital, holdings=a.holdings,
                               entry_prices=a.entry_prices, last_buy_at=a.last_buy_at)
-        result = agent.decide_batch(markets, portfolio)
+        # A2: every agent is asked on an X alert, but only Grok sees the posts.
+        extra = ""
+        if alert and name == "grok":
+            extra = "Alert from the X accounts you watch: " + alert.get("summary", "") + "\n" + \
+                "\n".join(alert.get("posts", []))
+        result = agent.decide_batch(markets, portfolio, extra_context=extra)
         usage += result.usage
         for d in result.decisions:
             records.append({
                 "agent": name, "action": d.action, "symbol": d.symbol,
                 "amount_pct": d.amount_pct, "reason": d.reason, "confidence": d.confidence,
-                "price": prices.get(d.symbol), "sources": result.sources,
+                "price": prices.get(d.symbol), "sources": result.sources, "trigger": why,
             })
     record_usage(usage, data_dir)
     for u in usage:
         print(f"  {u.agent} {u.purpose} {u.model}: {u.input_tokens}+{u.output_tokens} tok, ${u.cost_usd:.5f}")
 
     if call_llm:
-        write_json(data_dir / "brain_state.json",
-                   {"last_llm_call_at": now.isoformat(), "last_llm_prices": prices, "reason": why})
+        brain_state.update({"last_llm_call_at": now.isoformat(), "last_llm_prices": prices, "reason": why})
+        brain_state.pop("pending_alert", None)  # used
+    write_json(data_dir / "brain_state.json", brain_state)
 
     batch = {"batch_id": uuid.uuid4().hex, "created_at": now.isoformat(),
              "llm_called": call_llm, "decisions": records}

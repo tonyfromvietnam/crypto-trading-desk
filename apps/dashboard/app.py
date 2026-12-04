@@ -7,6 +7,7 @@ Run:  streamlit run apps/dashboard/app.py
 """
 from __future__ import annotations
 
+import os
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -84,10 +85,16 @@ def main() -> None:
     st.dataframe(comparison_rows(), use_container_width=True, hide_index=True)
 
     st.subheader(f"LLM spend this month ({current_month()})")
-    st.write({name: f"${spend_usd(name, current_month()):.4f} of ${cfg.monthly_llm_budget_usd:g}"
-              for name in AGENTS if name != "baseline"})
+    month = current_month()
+    spend = {name: f"${spend_usd(name, month, exclude_purpose='watch'):.4f} of ${cfg.budget_for(name):g}"
+             for name in AGENTS if name != "baseline"}
+    spend["grok X watcher"] = (f"${spend_usd('grok', month, purpose='watch'):.4f} of "
+                               f"${float(os.environ.get('GROK_WATCH_BUDGET_USD', '3')):g}")
+    st.write(spend)
     brain = read_json(DATA_DIR / "brain_state.json", {})
-    st.caption(f"Last LLM decision: {brain.get('last_llm_call_at', '—')} ({brain.get('reason', '')})")
+    st.caption(f"Last LLM decision: {brain.get('last_llm_call_at', '—')} ({brain.get('reason', '')}) · "
+               f"last X watch: {brain.get('last_watch_at', '—')}"
+               + (f" · pending X alert: {brain['pending_alert'].get('summary', '')}" if brain.get("pending_alert") else ""))
 
     st.subheader("Holdings")
     for name, a in state["agents"].items():

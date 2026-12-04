@@ -43,6 +43,13 @@ class Settings:
     def to_gbp(self, usdt: float) -> float:
         return usdt / self.usd_per_gbp
 
+    def budget_for(self, agent: str) -> float:
+        """Monthly decision budget (USD): <AGENT>_MONTHLY_BUDGET_USD, else the default."""
+        override = os.environ.get(f"{agent.upper()}_MONTHLY_BUDGET_USD", "").strip()
+        if override:
+            return float(override)
+        return self.monthly_llm_budget_usd
+
 
 def settings() -> Settings:
     return Settings(

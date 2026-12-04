@@ -31,6 +31,10 @@ dashboard ──► reads data/state.json + data/prices.json (Streamlit, :8501)
    Claude screens with Haiku 5.5 and confirms with Sonnet 5.5 only when
    the screen wants to trade. Each LLM agent has a monthly budget; every
    call's cost is logged. The DCA baseline runs every time (no LLM).
+   Claude can add web news (Exa); Grok searches X itself. Optional X
+   watcher: every hour Grok checks the watched accounts; a strong alert
+   starts a round for every agent, but only Grok sees the posts (so
+   information and timing effects can be told apart).
    Output: `decisions.json` with a unique `batch_id`.
 3. **Executor** (every 5 min): new day → reset counters; revalue holdings;
    stop-loss sells; then the latest batch, **once** (batch ids are
@@ -60,10 +64,7 @@ once with `USD_PER_GBP`. API costs are in USD ≈ USDT.
 - Postgres writes from the apps (compose provides the DB; apps use
   JSON files first — migrate in week 2).
 - OpenAI (ChatGPT) and Meta (Muse) agents (ChatGPT is a stub that holds; Muse is not started).
-- Web news for Claude (e.g. Exa): the prompt has a labelled
-  `extra_context` slot for it. Grok already searches X itself.
-- Grok is called on the same price trigger as the other agents (fair,
-  cheap) — so it cannot yet act on X news BEFORE the price moves.
+- Copy-trade import (Binance Copy Trading history) — see docs/proposals.
 - Real liquidity / holder data (ingest still assumes safe values for
   BTC/ETH/SOL; needed before any meme coin is allowed).
 - Telegram alerts and Sentry (week 3).

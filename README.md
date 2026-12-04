@@ -22,10 +22,10 @@ dashboard (Streamlit :8501) ──► NET P&L after exchange fees AND API costs,
 
 | Agent | Status | Edge it is testing |
 |---|---|---|
-| `claude` | implemented | reasoning on price data (Haiku 5.5 screen → Sonnet 5.5 confirm) |
-| `grok` | implemented | **live posts on X** via xAI `x_search`; optionally only from accounts in `GROK_X_HANDLES` (e.g. people you would copy-trade). The posts it used are logged with each decision and trade. |
+| `claude` | implemented | price data + **web news via Exa** (optional `EXA_API_KEY`); Haiku 5.5 screen → Sonnet 5.5 confirm |
+| `grok` | implemented | **live posts on X** via xAI `x_search`, from accounts in `GROK_X_HANDLES` ([suggested list](docs/proposals/x-accounts.md)). An hourly **X watcher** can trigger a decision round for every agent — only Grok sees the posts. Posts used are logged with each trade. |
 | `chatgpt` | stub (holds) | — |
-| `muse` (Meta) | planned | information from Facebook / Meta |
+| `muse` (Meta) | planned | Meta Model API offers web search; no Facebook data access found so far |
 | `baseline` | implemented | none: DCA into BTC, no LLM — the bar to beat |
 
 ### Keeping costs below profit / Giữ chi phí thấp hơn lợi nhuận

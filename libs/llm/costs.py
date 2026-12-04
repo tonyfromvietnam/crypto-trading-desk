@@ -61,13 +61,20 @@ def record_usage(records: list[UsageRecord], data_dir: Path | None = None) -> No
         append_jsonl(_dir(data_dir) / "llm_costs.jsonl", asdict(r))
 
 
-def spend_usd(agent: str | None = None, month: str | None = None, data_dir: Path | None = None) -> float:
-    """Total spend, optionally for one agent and/or one month ("YYYY-MM")."""
+def spend_usd(agent: str | None = None, month: str | None = None, data_dir: Path | None = None,
+              *, purpose: str | None = None, exclude_purpose: str | None = None) -> float:
+    """Total spend, optionally for one agent, one month ("YYYY-MM"), and/or
+    calls whose purpose starts (or does not start) with a prefix."""
     total = 0.0
     for r in read_jsonl(_dir(data_dir) / "llm_costs.jsonl"):
         if agent and r.get("agent") != agent:
             continue
         if month and not str(r.get("ts", "")).startswith(month):
+            continue
+        p = str(r.get("purpose", ""))
+        if purpose and not p.startswith(purpose):
+            continue
+        if exclude_purpose and p.startswith(exclude_purpose):
             continue
         total += float(r.get("cost_usd", 0.0))
     return round(total, 6)
@@ -78,4 +85,9 @@ def current_month() -> str:
 
 
 def budget_exhausted(agent: str, budget_usd: float, data_dir: Path | None = None) -> bool:
-    return spend_usd(agent, current_month(), data_dir) >= budget_usd
+    """Decision budget. Grok's X-watching has its own budget (purpose "watch")."""
+    return spend_usd(agent, current_month(), data_dir, exclude_purpose="watch") >= budget_usd
+
+
+def watch_budget_exhausted(agent: str, budget_usd: float, data_dir: Path | None = None) -> bool:
+    return spend_usd(agent, current_month(), data_dir, purpose="watch") >= budget_usd
