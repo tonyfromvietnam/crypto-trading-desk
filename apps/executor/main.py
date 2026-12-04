@@ -63,10 +63,11 @@ def run_once(data_dir: Path = DATA_DIR, exchange=None, now: datetime | None = No
 
     executed, rejected = [], []
 
-    def log_trade(trade, reason: str) -> None:
+    def log_trade(trade, reason: str, sources: list | None = None) -> None:
         rec = {"ts": now.isoformat(), "mode": mode, "agent": trade.agent, "symbol": trade.symbol,
                "side": trade.side, "units": trade.units, "price": trade.price,
-               "notional": trade.notional, "fee": trade.fee, "reason": reason}
+               "notional": trade.notional, "fee": trade.fee, "reason": reason,
+               "sources": sources or []}  # e.g. the X posts Grok relied on
         executed.append(rec)
         append_jsonl(data_dir / "trades.jsonl", rec)
         print(f"EXECUTED ({mode}): {rec}")
@@ -130,7 +131,7 @@ def run_once(data_dir: Path = DATA_DIR, exchange=None, now: datetime | None = No
                 continue
             if trade.side == "buy":
                 a.last_buy_at = now.isoformat()
-            log_trade(trade, decision.reason)
+            log_trade(trade, decision.reason, raw.get("sources"))
             mark_to_market(a, prices)
         state["processed_batches"].append(bid)
 

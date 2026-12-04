@@ -23,7 +23,8 @@ PRICES_PER_MTOK: dict[str, tuple[float, float]] = {
     "claude-sonnet-5-5": (2.00, 10.00),
     "claude-sonnet-5": (2.00, 10.00),
     "claude-opus-5-5": (4.00, 20.00),
-    # Add OpenAI / xAI models here when those agents are implemented.
+    # xAI (Grok) reports the exact cost of each call, X search included,
+    # so Grok does not need an entry here. Add OpenAI models when implemented.
 }
 # Unknown model: assume an expensive one, so the budget errs on the safe side.
 UNKNOWN_PRICE = (10.00, 50.00)

@@ -2,8 +2,8 @@
 
 ## Goal
 
-A 24/7 multi-agent crypto trading desk to fairly compare Muse,
-Grok, ChatGPT and a rule-based baseline. £25 per agent, £100 total,
+A 24/7 multi-agent crypto trading desk to fairly compare Claude,
+Grok, ChatGPT, Muse (Meta, planned) and a rule-based baseline. £25 per agent, £100 total,
 spot only, no leverage. Paper trading first.
 
 ## Services (docker-compose)
@@ -11,7 +11,7 @@ spot only, no leverage. Paper trading first.
 ```
 ingest ──► data/prices.json ──► brain ──► data/decisions.json ──► executor ──► data/state.json
    │                              │                                  │
-   └─ CCXT / DexScreener          └─ Muse API (primary)              └─ PaperExchange (default)
+   └─ CCXT / DexScreener          └─ Claude + Grok (X search)         └─ PaperExchange (default)
       every 15 min                   OpenAI / xAI stubs                 risk filter first
    postgres (prices, trades, decisions — wired in compose; apps currently
    use data/*.json files so the desk runs without a DB, DB use is a week-2 step)
@@ -59,9 +59,11 @@ once with `USD_PER_GBP`. API costs are in USD ≈ USDT.
 
 - Postgres writes from the apps (compose provides the DB; apps use
   JSON files first — migrate in week 2).
-- OpenAI / xAI agent implementations (stubs return hold until implemented).
-- Outside information per agent (X posts for Grok, web news for Claude):
-  the prompt already has a labelled `extra_context` slot for it.
+- OpenAI (ChatGPT) and Meta (Muse) agents (ChatGPT is a stub that holds; Muse is not started).
+- Web news for Claude (e.g. Exa): the prompt has a labelled
+  `extra_context` slot for it. Grok already searches X itself.
+- Grok is called on the same price trigger as the other agents (fair,
+  cheap) — so it cannot yet act on X news BEFORE the price moves.
 - Real liquidity / holder data (ingest still assumes safe values for
   BTC/ETH/SOL; needed before any meme coin is allowed).
 - Telegram alerts and Sentry (week 3).

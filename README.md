@@ -1,8 +1,8 @@
 # Crypto Trading Desk
 
-> **Tiếng Việt:** Hệ thống trade coin tự động 24/7, nhiều agent AI chạy song song để so sánh công bằng Muse vs Grok vs ChatGPT vs Baseline theo quy tắc. Vốn test £100, mỗi agent £25, spot only, không đòn bẩy. **Paper trading trước, không tiền thật mặc định.**
+> **Tiếng Việt:** Hệ thống trade coin tự động 24/7, nhiều agent AI chạy song song để so sánh công bằng Claude vs Grok vs ChatGPT vs Muse (Meta) vs Baseline theo quy tắc. Vốn test £100, mỗi agent £25, spot only, không đòn bẩy. **Paper trading trước, không tiền thật mặc định.**
 >
-> **English:** A 24/7 multi-agent crypto trading desk that fairly compares Muse, Grok, ChatGPT and a rule-based baseline. £100 test capital, £25 per agent, spot only, no leverage. **Paper trading first — no real money by default.**
+> **English:** A 24/7 multi-agent crypto trading desk that fairly compares Claude, Grok, ChatGPT, Muse (Meta) and a rule-based baseline. £100 test capital, £25 per agent, spot only, no leverage. **Paper trading first — no real money by default.**
 
 ## Goal / Mục tiêu
 
@@ -17,6 +17,16 @@ ingest ──► prices.json + price_history ──► brain ──► decisions
   CCXT, every 15 min        LLMs only when a price moved      risk filter, stop-loss → paper / sandbox / live
 dashboard (Streamlit :8501) ──► NET P&L after exchange fees AND API costs, vs DCA baseline and buy & hold
 ```
+
+### Agents
+
+| Agent | Status | Edge it is testing |
+|---|---|---|
+| `claude` | implemented | reasoning on price data (Haiku 5.5 screen → Sonnet 5.5 confirm) |
+| `grok` | implemented | **live posts on X** via xAI `x_search`; optionally only from accounts in `GROK_X_HANDLES` (e.g. people you would copy-trade). The posts it used are logged with each decision and trade. |
+| `chatgpt` | stub (holds) | — |
+| `muse` (Meta) | planned | information from Facebook / Meta |
+| `baseline` | implemented | none: DCA into BTC, no LLM — the bar to beat |
 
 ### Keeping costs below profit / Giữ chi phí thấp hơn lợi nhuận
 
@@ -87,9 +97,9 @@ Fill in weekly results here (do not edit the tracker from this repo):
 | Week | What |
 |---|---|
 | 1 | Repo, Docker, ingest, dashboard, paper trading, backtest setup |
-| 2 | 1 Muse agent, paper trading, backtest 3 months |
+| 2 | 1 Claude agent, paper trading, backtest 3 months |
 | 3 | Risk filter + kill switch + Telegram, real £25 on one agent |
-| 4 | 3 agents (Muse / Grok / ChatGPT) + Baseline, same rules |
+| 4 | AI agents (Claude / Grok / ChatGPT / Muse) + Baseline, same rules |
 | 5 | Small Solana meme test, £5/agent, strict coin filters |
 | 6 | Final report, keep best 1-2 agents, clean repo, 2-min demo video |
 
