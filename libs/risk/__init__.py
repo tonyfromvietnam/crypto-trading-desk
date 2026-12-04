@@ -11,6 +11,9 @@ from .rules import (
     check_decision,
     fee_for_trade,
     kill_switch_active,
+    mark_to_market,
+    roll_day,
+    stop_loss_hits,
 )
 
 __all__ = [
@@ -21,4 +24,7 @@ __all__ = [
     "check_decision",
     "fee_for_trade",
     "kill_switch_active",
+    "mark_to_market",
+    "roll_day",
+    "stop_loss_hits",
 ]

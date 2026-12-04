@@ -1,8 +1,9 @@
 """Short paper-trading simulation — no keys, no network, no real trades.
 
-Runs 5 days of sample prices through a simple rule (buy on a >2% dip,
-sell on a >3% rise) for 4 agents, applies the hard risk filter and
-fees, and prints a comparison table.
+A demo of the risk filter and fee maths, NOT an agent comparison: all
+four "agents" here use the same simple rule (buy on a >2% dip, sell on
+a >3% rise) on random prices. Real comparisons come from the running
+desk (ingest -> brain -> executor) and the dashboard.
 
 Run:  python -m scripts.simulate
 """

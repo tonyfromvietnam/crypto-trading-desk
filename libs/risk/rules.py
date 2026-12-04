@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 from datetime import date
+from typing import Optional
 
 # --- Constants: change these only after a deliberate, reviewed decision ---
 MAX_TRADE_PCT = 25.0          # max % of agent capital per trade
@@ -43,7 +44,7 @@ class Decision:
 
     action: str  # buy | sell | hold
     symbol: str
-    amount_pct: float  # % of agent capital, 0-25
+    amount_pct: float  # buy: % of agent capital (max 25). sell: % of the holding (max 100)
     reason: str
     confidence: float  # 0.0-1.0
 
@@ -73,13 +74,16 @@ class MarketInfo:
 class AgentState:
     agent: str
     starting_capital: float = 25.0
-    capital: float = 25.0  # cash + holdings value, in GBP (paper)
+    capital: float = 25.0  # cash + holdings value, in USDT (see libs/config.py)
     cash: float = 25.0
     holdings: dict[str, float] = field(default_factory=dict)  # symbol -> units
+    entry_prices: dict[str, float] = field(default_factory=dict)  # symbol -> avg cost/unit incl. fee
     trades_today: int = 0
     trade_date: date = field(default_factory=date.today)
     daily_pnl_pct: float = 0.0
+    day_start_capital: float = 25.0
     peak_capital: float = 25.0
+    last_buy_at: Optional[str] = None  # ISO time of the last buy (used by the DCA baseline)
 
     @property
     def drawdown_pct(self) -> float:
@@ -97,6 +101,39 @@ class Trade:
     price: float
     notional: float
     fee: float
+
+
+def roll_day(state: AgentState, today: date) -> None:
+    """New calendar day: reset the trade count and the daily P&L reference."""
+    if state.trade_date != today:
+        state.trade_date = today
+        state.trades_today = 0
+        state.day_start_capital = state.capital
+        state.daily_pnl_pct = 0.0
+
+
+def mark_to_market(state: AgentState, prices: dict[str, float]) -> None:
+    """Revalue holdings at current prices; update peak and daily P&L."""
+    value = state.cash
+    for symbol, units in state.holdings.items():
+        value += units * prices.get(symbol, state.entry_prices.get(symbol, 0.0))
+    state.capital = round(value, 6)
+    state.peak_capital = max(state.peak_capital, state.capital)
+    if state.day_start_capital > 0:
+        state.daily_pnl_pct = (state.capital - state.day_start_capital) / state.day_start_capital * 100
+
+
+def stop_loss_hits(state: AgentState, prices: dict[str, float]) -> list[str]:
+    """Symbols whose price is STOP_LOSS_PCT or more below the average entry price."""
+    hits = []
+    for symbol, units in state.holdings.items():
+        entry = state.entry_prices.get(symbol)
+        price = prices.get(symbol)
+        if units <= 0 or not entry or not price:
+            continue
+        if (price - entry) / entry * 100 <= STOP_LOSS_PCT:
+            hits.append(symbol)
+    return hits
 
 
 def fee_for_trade(notional: float, fee_rate: float = FEE_RATE) -> float:
@@ -127,8 +164,14 @@ def check_decision(
         return False, f"confidence {d.confidence:.2f} below minimum {MIN_CONFIDENCE}"
     if d.symbol not in ALLOWED_SYMBOLS and not (allow_meme and d.symbol in MEME_SYMBOLS):
         return False, f"symbol {d.symbol} not in allowed list"
-    if d.amount_pct <= 0 or d.amount_pct > MAX_TRADE_PCT:
+    # Buy size is % of agent capital (capped at MAX_TRADE_PCT). Sell size is
+    # % of the holding: closing a position must be possible in one trade.
+    if d.action == "buy" and (d.amount_pct <= 0 or d.amount_pct > MAX_TRADE_PCT):
         return False, f"amount {d.amount_pct}% exceeds max {MAX_TRADE_PCT}% per trade"
+    if d.action == "sell" and (d.amount_pct <= 0 or d.amount_pct > 100):
+        return False, f"sell amount {d.amount_pct}% must be between 0 and 100% of the holding"
+    if d.action == "sell" and state.holdings.get(d.symbol, 0.0) <= 0:
+        return False, f"nothing to sell: no {d.symbol} held"
     if state.trades_today >= MAX_TRADES_PER_DAY:
         return False, f"already {state.trades_today} trades today (max {MAX_TRADES_PER_DAY})"
     if state.daily_pnl_pct <= DAILY_STOP_PCT:
