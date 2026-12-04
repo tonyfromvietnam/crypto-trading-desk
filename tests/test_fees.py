@@ -36,7 +36,8 @@ def test_paper_sell_returns_cash_minus_fee():
     trade = ex.sell(state, "BTC/USDT", 100_000.0, 100.0)
     assert trade is not None
     assert state.cash > cash_after_buy
-    assert state.holdings["BTC/USDT"] == 0.0
+    assert "BTC/USDT" not in state.holdings  # closed positions are removed
+    assert "BTC/USDT" not in state.entry_prices
 
 
 def test_portfolio_value():

@@ -2,6 +2,21 @@
 # Run:  docker compose up --build
 # Dashboard: http://localhost:8501
 # Stop everything immediately:  touch data/STOP  (kill switch)
+#
+# Every service reads .env (copy .env.example). All four run 24/7:
+#   ingest    every 15 min  -> prices + history
+#   brain     every 15 min  -> LLMs only when a price moved (cheap), baseline always
+#   executor  every 5 min   -> stop-loss, then the latest decision batch, once
+#   dashboard               -> http://localhost:8501
+x-app: &app
+  build: .
+  env_file: .env
+  environment:
+    DATA_DIR: /app/data
+  volumes:
+    - ./data:/app/data
+  restart: unless-stopped
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -12,7 +27,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U desk"]
       interval: 10s
@@ -20,53 +35,28 @@ services:
       retries: 5
 
   ingest:
-    build: .
+    <<: *app
     command: ["python", "-m", "apps.ingest.main"]
-    environment:
-      PAPER_TRADING: "true"
-      INGEST_INTERVAL_SECS: "900"
-    volumes:
-      - ./data:/app/data
-    depends_on:
-      postgres:
-        condition: service_healthy
-    restart: unless-stopped
 
   brain:
-    build: .
-    command: ["python", "-m", "apps.brain.main", "--once"]
-    environment:
-      PAPER_TRADING: "true"
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-    volumes:
-      - ./data:/app/data
+    <<: *app
+    command: ["python", "-m", "apps.brain.main"]
     depends_on:
       - ingest
-    restart: "no"
 
   executor:
-    build: .
-    command: ["python", "-m", "apps.executor.main", "--once"]
-    environment:
-      PAPER_TRADING: "true"
-    volumes:
-      - ./data:/app/data
+    <<: *app
+    command: ["python", "-m", "apps.executor.main"]
     depends_on:
       - brain
-    restart: "no"
 
   dashboard:
-    build: .
+    <<: *app
     command: ["streamlit", "run", "apps/dashboard/app.py", "--server.port", "8501", "--server.address", "0.0.0.0"]
-    environment:
-      PAPER_TRADING: "true"
     ports:
-      - "8501:8501"
-    volumes:
-      - ./data:/app/data
+      - "127.0.0.1:8501:8501"
     depends_on:
       - executor
-    restart: unless-stopped
 
 volumes:
   pgdata:

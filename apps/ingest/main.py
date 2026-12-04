@@ -6,19 +6,23 @@ Sources, in order:
   3. Deterministic sample data (seeded) — so the dashboard works
      with no keys and no network.
 
+Every snapshot is also appended to data/price_history.jsonl, which the
+brain uses for recent prices and for its "has anything moved?" check.
+
 Run:  python -m apps.ingest.main [--once]
 """
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import random
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
+from libs.store import DATA_DIR, append_jsonl, write_json
+
 SYMBOLS = ["BTC/USDT", "ETH/USDT", "SOL/USDT"]
-OUT = Path(__file__).resolve().parents[2] / "data" / "prices.json"
 
 # Sample prices, used only when no live source is available.
 SAMPLE = {"BTC/USDT": 97000.0, "ETH/USDT": 3400.0, "SOL/USDT": 210.0}
@@ -64,11 +68,16 @@ def fetch_live() -> dict[str, dict] | None:
         return None
 
 
-def fetch_once() -> dict[str, dict]:
+def fetch_once(data_dir: Path = DATA_DIR) -> dict[str, dict]:
     data = fetch_live() or sample_prices()
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(data, indent=2))
-    print(f"wrote {OUT} ({data['BTC/USDT']['source']})")
+    ts = datetime.now(timezone.utc).isoformat()
+    for info in data.values():
+        info["ts"] = ts
+    write_json(data_dir / "prices.json", data)
+    append_jsonl(data_dir / "price_history.jsonl",
+                 {"ts": ts, "source": data["BTC/USDT"]["source"],
+                  "prices": {s: d["price"] for s, d in data.items()}})
+    print(f"wrote {data_dir / 'prices.json'} ({data['BTC/USDT']['source']})")
     return data
 
 
